@@ -1,0 +1,8 @@
+# LangGraph provides the graph-based workflow framework.
+langgraph>=1.0
+
+# langchain-openai lets our nodes talk to an OpenAI model.
+langchain-openai>=1.0
+
+# python-dotenv loads the API key from the .env file.
+python-dotenv

@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Student Assistant maps</title>
+<meta name="claude:search" content="Interactive explainer of three LangGraph apps drawn as metro maps: a rule-based Student Assistant, its LLM version, and Study Coach, a 15-node graph with loops, parallel writers and pauses. Pick a question or a trip, step through the stations and watch where it goes. Shows recorded outputs from real runs, comparison tables, a diagram of the LLM calls and classifier code. Other names: LangGraph visualization, workflow diagram, graph animation.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap">
+<style>
+/* VOICE a lesson shown to a class: clear, exact
+   IDEA metro network: two maps of the same lines, a question is the passenger
+   PICTURE twin metro maps with a travelling token
+   COLOUR white, signage black; blue Python, red AI, amber General
+   TYPE Figtree 800 + Figtree
+   LAYOUT black sign with title, controls, two maps side by side; stacked on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12151b);--ink:light-dark(#111418,#f1f3f6);--mut:light-dark(#555c66,#a9b1bd);--line:light-dark(#d5dae1,#343b47);--sign:light-dark(#111418,#000);--python:light-dark(#0a5cff,#3d7dff);--ai:#e0211a;--general:#ffb400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,3vw,48px) max(5vw,16px)}
+.in{max-width:1240px;margin:auto}
+.sign{background:var(--sign);color:#fff;padding-block:24px}
+h1{font-size:clamp(30px,3.6vw,44px);line-height:1.05;font-weight:800;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h2{font-size:clamp(22px,2.4vw,28px);line-height:1.15;font-weight:800;letter-spacing:-.01em;margin:0 0 16px}
+h3{font-size:20px;font-weight:800;margin:0}
+p{margin:0;max-width:68ch}
+.sign p{margin-top:10px;color:#d4d9e0}
+code,pre{font-family:ui-monospace,Consolas,monospace;font-size:14px}
+code{overflow-wrap:anywhere}
+pre{overflow-x:auto;margin:0;line-height:1.55}
+button,input{font:inherit;font-size:16px;color:inherit;min-height:44px;border:2px solid var(--line);border-radius:22px;background:var(--bg);padding:0 16px}
+button{cursor:pointer;font-weight:600}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--python);outline-offset:2px}
+button[aria-pressed=true],button[aria-current=step],.go{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row+.row{margin-top:12px}
+#own{display:flex;gap:8px;flex:1 1 280px}#own input{flex:1;border-radius:10px}
+#steps button{border-radius:10px;padding:0 12px}
+.maps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:20px}
+.map{border:2px solid var(--line);border-radius:16px;padding:18px;container-type:inline-size}
+.head{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;justify-content:space-between;min-height:34px}
+.verdict{font-weight:800;font-size:14px;border:2px solid var(--ink);border-radius:8px;padding:2px 10px;white-space:nowrap}
+.verdict.bad{background:var(--ink);color:var(--bg)}
+.body{display:grid;gap:12px}
+@container(max-width:300px){h3{font-size:16px}.verdict{padding:1px 6px;font-size:13px}}
+@container(min-width:520px){.body{grid-template-columns:290px minmax(0,1fr);align-items:start}.body .note{margin-top:14px}}
+.fig svg{display:block;width:100%;height:452px}
+svg text{font-family:Figtree,system-ui,sans-serif;fill:var(--ink)}
+.note{font-weight:600;min-height:4.5em}
+mark{background:var(--general);color:#111;border-radius:3px;padding:0 2px}
+dl{margin:12px 0 0;border-top:2px solid var(--line)}
+dl div{padding:8px 0;border-bottom:1px solid var(--line)}
+dt{font:600 13px ui-monospace,Consolas,monospace;color:var(--mut)}
+dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}.none{color:var(--mut)}
+.small{font-size:14px;color:var(--mut);margin-top:14px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:start;vertical-align:top;padding:11px 16px 11px 0;border-bottom:1px solid var(--line)}
+thead th{border-bottom:3px solid var(--ink);font-weight:800}
+tbody th{font-weight:800;width:20%}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+.call{display:grid;gap:4px;align-content:start}
+.call h3{margin-bottom:8px}
+.car{border:2px solid var(--line);border-radius:10px;padding:10px 14px}
+.car b{display:block}
+.car.out{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.down{text-align:center;font-weight:600;color:var(--mut);padding:4px}
+.dark h3{margin-bottom:12px}.dark pre{color:#e8ebf0}
+nav{display:flex;flex-wrap:wrap;gap:4px 24px;margin-top:8px}nav a{color:#fff;font-weight:600;padding:10px 0;text-underline-offset:4px}
+.rail{--rail:light-dark(#98a1ad,#59636f)}
+.lead{margin-bottom:18px}
+.coach{border:2px solid var(--line);border-radius:16px;padding:18px;margin-top:16px;display:grid;gap:16px}
+.coach svg{display:block;width:100%;height:auto;max-width:1160px;margin:auto}
+.coach .side{display:grid;gap:12px 32px;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.coach:not(.tall) #cnote{min-height:1.6em}
+.coach.tall svg{max-width:420px}
+.coach.tall .side{grid-template-columns:minmax(0,1fr);align-self:start;align-content:start}
+#cctl{margin-top:12px}#cdata{max-width:72ch;margin-top:16px}#cdata:empty{display:none}
+#cnote{font-weight:600;font-size:18px;min-height:3em}
+.key{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+.key li{display:flex;align-items:center;gap:8px}
+.key i{width:24px;height:16px;border-radius:8px;border:3px solid;flex:none}
+#count{font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+.after{margin-top:32px}
+@container coachbox (min-width:640px){.coach.tall{grid-template-columns:400px minmax(0,1fr)}.coach.tall .side{position:sticky;top:20px}}
+#cbox{container:coachbox/inline-size}
+@media(max-width:640px){.coach .side{grid-template-columns:minmax(0,1fr)}.maps,.two{grid-template-columns:minmax(0,1fr)}.note{min-height:0}
+.stack thead{display:none}.stack tr{display:block;padding-block:10px;border-bottom:1px solid var(--line)}.stack th,.stack td{display:block;width:auto!important;border:0;padding:2px 0}.stack td::before{content:attr(data-l) ": ";font-weight:600;color:var(--mut)}}
+</style></head><body>
+<header class="band sign"><div class="in">
+<h1>From keyword rules to a full study coach, in three graphs</h1>
+<p>Version 1 searches for keywords. Version 2 asks an LLM. Study Coach adds tools, parallel work, pauses and loops.</p>
+<nav aria-label="On this page"><a href="#versions">Versions 1 and 2</a><a href="#study-coach">Study Coach</a></nav>
+</div></header>
+
+<main>
+<section class="band" id="versions"><div class="in">
+<h2>Versions 1 and 2 follow the same map, but Version 2 understands the question</h2>
+<div class="row" id="chips" role="group" aria-label="Choose a question"></div>
+<div class="row">
+<div class="row" id="steps" role="group" aria-label="Go to a step"></div>
+<button class="go" id="play" type="button">Play</button>
+<form id="own"><input id="ownq" aria-label="Your own question" placeholder="Type your own" maxlength="120" autocomplete="off"><button type="submit">Try it</button></form>
+</div>
+<div class="maps">
+<article class="map"><div class="head"><h3>Version 1: keywords</h3><span id="ver1"></span></div>
+<div class="body"><div class="fig"><svg id="svg1" role="img"></svg></div><div><p class="note" id="note1" aria-live="polite"></p><dl id="state1"></dl></div></div></article>
+<article class="map"><div class="head"><h3>Version 2: LLM</h3><span id="ver2"></span></div>
+<div class="body"><div class="fig"><svg id="svg2" role="img"></svg></div><div><p class="note" id="note2" aria-live="polite"></p><div class="row" id="guess" role="group" aria-label="Choose the line you expect"></div><dl id="state2"></dl></div></div></article>
+</div>
+<p class="small">Version 1 uses the real keyword rule. Version 2's routes and answers were recorded from the real app on 10 December 2026 with gpt-6-luna, which may word them differently each time. For your own question you choose the route, because this page doesn't call an LLM.</p>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>The nodes keep their names and change their work</h2>
+<table class="stack"><thead><tr><th>Part</th><th>Version 1, <code>main_v1.py</code></th><th>Version 2, <code>main.py</code></th></tr></thead><tbody>
+<tr><th>Classifier</th><td data-l="Version 1">Looks for "python", "ai" or "rag" anywhere in the text</td><td data-l="Version 2">LLM reads the meaning and must choose one of three categories</td></tr>
+<tr><th>Router</th><td data-l="Version 1"><code>if</code>/<code>elif</code> on the category</td><td data-l="Version 2">Returns the category, which is also the node's name</td></tr>
+<tr><th>Python, AI and General nodes</th><td data-l="Version 1">One fixed answer each</td><td data-l="Version 2">A tutor prompt each; the LLM writes a new answer</td></tr>
+<tr><th>State</th><td data-l="Version 1">question, category, answer</td><td data-l="Version 2">The same three, plus history</td></tr>
+<tr><th>Memory</th><td data-l="Version 1">None: every question starts fresh</td><td data-l="Version 2">Checkpointer keeps the conversation until the program stops</td></tr>
+<tr><th>LLM calls per question</th><td data-l="Version 1">0</td><td data-l="Version 2">2: one to classify, one to answer</td></tr>
+<tr><th>Needs</th><td data-l="Version 1">Python and LangGraph</td><td data-l="Version 2">Also an OpenAI key and internet</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band"><div class="in">
+<h2>Version 2 calls the LLM twice with the same conversation and different instructions</h2>
+<div class="two">
+<div class="call"><h3>Call 1: classify</h3>
+<div class="car"><b>System message</b>"You classify a student's latest question. Do not answer it."</div>
+<div class="car"><b>History</b>Up to 10 earlier messages</div>
+<div class="car"><b>Student's question</b></div>
+<div class="down">↓ structured output</div>
+<div class="car out"><b>One category</b>python, ai or general</div></div>
+<div class="call"><h3>Call 2: answer</h3>
+<div class="car"><b>System message</b>The chosen tutor's prompt, such as "You are a patient Python programming tutor."</div>
+<div class="car"><b>History</b>Up to 10 earlier messages</div>
+<div class="car"><b>Student's question</b></div>
+<div class="down">↓ plain text</div>
+<div class="car out"><b>The answer</b>Saved to history with the question, ready for a follow-up</div></div>
+</div></div></section>
+
+<section class="band sign"><div class="in">
+<h2>The classifier in code</h2>
+<div class="two dark">
+<div><h3>Version 1</h3><pre>question = state["question"].lower()
+
+if "python" in question:
+    category = "python"
+elif "ai" in question or "rag" in question:
+    category = "ai"
+else:
+    category = "general"</pre></div>
+<div><h3>Version 2</h3><pre>class QuestionCategory(BaseModel):
+    category: Literal["python", "ai", "general"]
+
+classifier_llm = llm.with_structured_output(
+    QuestionCategory)
+
+result = classifier_llm.invoke(
+    build_messages(CLASSIFIER_PROMPT, state))</pre></div>
+</div></div></section>
+
+<section class="band rail" id="study-coach"><div class="in">
+<h2>Study Coach has 15 nodes, four loops and two pauses for the student</h2>
+<p class="lead">Ask it to teach a topic and it plans a lesson, writes the sections in parallel, reviews its own work, sets a quiz and teaches again if the score is low.</p>
+<div class="row" id="trips" role="group" aria-label="Choose a trip">
+<button type="button" data-t="all" aria-pressed="true">Whole map</button><button type="button" data-t="chat" aria-pressed="false">Quick chat</button><button type="button" data-t="solve" aria-pressed="false">Use a tool</button><button type="button" data-t="learn" aria-pressed="false">Learn: all goes well</button><button type="button" data-t="hard" aria-pressed="false">Learn: with setbacks</button></div>
+<div id="cbox"><div class="coach" id="coach"><svg id="svg3" role="img"></svg>
+<div class="side"><div><p id="cnote" aria-live="polite"></p>
+<div class="row" id="cctl"><button type="button" id="cback">Back</button><button type="button" id="cnext">Next</button><button type="button" class="go" id="cplay">Pause</button><span id="count"></span></div><dl id="cdata"></dl></div>
+<ul class="key"><li><i style="background:var(--python);border-color:var(--python)"></i>Calls the LLM</li><li><i style="border-color:var(--ink)"></i>Plain Python</li><li><i style="background:var(--general);border-color:var(--general)"></i>Waits for the student</li><li><i style="background:var(--ai);border-color:var(--ai);height:8px"></i>Loop</li></ul></div></div></div>
+<p class="small">Each step shows what <code>study_coach.py</code> really produced in runs on 10 December 2026 with gpt-6-luna. The student's plan change and quiz answers were scripted, to show a pass and a fail.</p>
+<h2 class="after">Five new ideas to teach from it</h2>
+<table class="stack"><thead><tr><th>Idea</th><th>Nodes</th><th>How it works</th></tr></thead><tbody>
+<tr><th>Tool loop</th><td data-l="Nodes">solver, tools</td><td data-l="How">The LLM asks for a calculator or date tool, Python runs it, and the LLM uses the result</td></tr>
+<tr><th>Human in the loop</th><td data-l="Nodes">approve_plan, take_quiz</td><td data-l="How"><code>interrupt()</code> pauses the graph and <code>Command(resume=...)</code> continues it</td></tr>
+<tr><th>Parallel nodes</th><td data-l="Nodes">writer, combine</td><td data-l="How"><code>Send</code> starts one writer per topic, from two to four, and combine waits for all of them</td></tr>
+<tr><th>Review loop</th><td data-l="Nodes">reviewer, reviser</td><td data-l="How">One LLM call checks another's work, and can send it back twice at most</td></tr>
+<tr><th>Retry loop</th><td data-l="Nodes">grader, reteach, quiz_maker</td><td data-l="How">A score below 2 out of 3 brings a new explanation and one more quiz</td></tr>
+</tbody></table>
+
+</div></section>
+</main>
+<script>
+// Recorded from real runs of main.py and study_coach.py (gpt-6-luna, 10 December 2026)
+const RUN={"v2":[{"q":"Explain photosynthesis","category":"general","answer":"Photosynthesis is how plants make their own food. They use sunlight to turn water and carbon dioxide into sugar, which gives them energy. Oxygen is released as a by-product.\n\nIn simple form: sunlight + water + carbon dioxide → sugar + oxygen.","history":2},{"q":"What is RAG?","category":"ai","answer":"RAG stands for Retrieval-Augmented Generation. It’s a way for an AI to look up relevant information—such as your documents—before answering, rather than relying only on what it learned during training.\n\nThink of it like an open-book test: the AI finds useful pages, then uses them to write an answer. This can make answers more relevant, though it doesn’t guarantee they’re correct.","history":2},{"q":"What is Python?","category":"python","answer":"Python is a popular programming language used to give computers instructions. It’s known for its readable code and is used for things like websites, automation, data analysis, and artificial intelligence.\n\nFor example, this Python code prints a message:\n\nprint(\"Hello, world!\")","history":2},{"q":"How do I email my teacher?","category":"general","answer":"Keep it polite and clear. Include a subject line, greet your teacher, explain why you’re writing, and sign your name.\n\nSubject: Question about [class or assignment]\n\nHello [Teacher’s name],\n\nI’m writing because [briefly explain your question or reason]. Could you please [say what help you need]?\n\nThank you,\n[Your name]\n[Your class or period, if helpful]","history":2},{"q":"What is a for loop?","category":"python","answer":"A for loop repeats code once for each item in a collection, such as a list.\n\nExample:\n\nfor name in [\"Sam\", \"Lee\", \"Jo\"]:\n    print(name)\n\nThis prints each name, one at a time.","history":2},{"q":"Give me an example","category":"python","answer":"for fruit in [\"apple\", \"banana\", \"orange\"]:\n    print(fruit)\n\nThis prints each fruit, one at a time.","history":4}],"chat":{"ask":"Hi!","steps":[{"node":"understand","update":{"route":"chat"}},{"node":"chat","update":{"answer":"Hi! What would you like to learn today?"}}]},"solve":{"ask":"What is 18% of 2450?","steps":[{"node":"understand","update":{"route":"solve"}},{"node":"solver","update":{"tool_calls":["calculate({\"expression\": \"0.18 * 2450\"})"]}},{"node":"tools","update":{"tool_result":["441.0"]}},{"node":"solver","update":{"answer":"18% means 18 out of 100.\n\nWrite 18% as 0.18, then multiply:\n\n0.18 × 2450 = 441\n\nSo, 18% of 2450 is 441."}}]},"learn":{"ask":"Teach me photosynthesis","steps":[{"node":"understand","update":{"route":"learn"}},{"node":"planner","update":{"plan":["What photosynthesis is","What plants need to make food","What photosynthesis produces"]}},{"node":"approve_plan","update":{"plan_feedback":""}},{"node":"writer","update":{"sections":[{"order":1,"topic":"What photosynthesis is","text":"Photosynthesis is how plants make their own food. They use sunlight, water, and a gas in the air called carbon dioxide. This makes sugar for the plant and releases oxygen.\n\nFor example, a sunflower uses sunlight and water to make sugar that helps it grow."},{"order":2,"topic":"What plants need to make food","text":"Plants need sunlight, water, and carbon dioxide to make food. Their leaves take in carbon dioxide from the air. Roots take in water from the soil. A green substance in leaves, called chlorophyll, captures sunlight. For example, a bean plant uses sunlight, water, and air to make sugar in its leaves."},{"order":3,"topic":"What photosynthesis produces","text":"Photosynthesis makes glucose, a kind of sugar that stores energy for the plant. It also makes oxygen, which goes into the air. For example, a tree uses sunlight to make glucose and releases oxygen through its leaves."}]}},{"node":"combine","update":{"lesson":"1. What photosynthesis is\nPhotosynthesis is how plants make their own food. They use sunlight, water, and a gas in the air called carbon dioxide. This makes sugar for the plant and releases oxygen.\n\nFor example, a sunflower uses sunlight and water to make sugar that helps it grow.\n\n2. What plants need to make food\nPlants need sunlight, water, and carbon dioxide to make food. Their leaves take in carbon dioxide from the air. Roots take in water from the soil. A green substance in leaves, called chlorophyll, captures sunlight. For example, a bean plant uses sunlight, water, and air to make sugar in its leaves.\n\n3. What photosynthesis produces\nPhotosynthesis makes glucose, a kind of sugar that stores energy for the plant. It also makes oxygen, which goes into the air. For example, a tree uses sunlight to make glucose and releases oxygen through its leaves.","revisions":0,"attempts":0}},{"node":"reviewer","update":{"review_feedback":""}},{"node":"quiz_maker","update":{"quiz":[{"question":"What does photosynthesis help plants do?","option_a":"Make their own food","option_b":"Absorb food from the soil","option_c":"Turn oxygen into water","correct":"A","explanation":"Photosynthesis is the process plants use to make their own food."},{"question":"Which part of a plant takes in water from the soil?","option_a":"Flowers","option_b":"Roots","option_c":"Leaves","correct":"B","explanation":"Roots take in water from the soil."},{"question":"What does photosynthesis release into the air?","option_a":"Glucose","option_b":"Carbon dioxide","option_c":"Oxygen","correct":"C","explanation":"Photosynthesis produces oxygen, which goes into the air."}]}},{"node":"take_quiz","update":{"quiz_reply":"A B C"}},{"node":"grader","update":{"score":3,"mistakes":[],"attempts":1}},{"node":"finish","update":{"answer":"You scored 3 out of 3. Well done!"}}]},"hard":{"ask":"Teach me photosynthesis","steps":[{"node":"understand","update":{"route":"learn"}},{"node":"planner","update":{"plan":["What photosynthesis is","What plants need to make food","What photosynthesis produces and why it matters"]}},{"node":"approve_plan","update":{"plan_feedback":"Make it simpler, only 2 topics"}},{"node":"planner","update":{"plan":["How plants make food","What plants need to make food"]}},{"node":"approve_plan","update":{"plan_feedback":""}},{"node":"writer","update":{"sections":[{"order":1,"topic":"How plants make food","text":"Plants make food through photosynthesis. Their leaves take in sunlight, water from the soil, and a gas called carbon dioxide from the air. The plant uses these to make sugar, which gives it energy to grow. It releases oxygen into the air. For example, a sunflower uses sunlight and water to make sugar in its leaves."},{"order":2,"topic":"What plants need to make food","text":"Plants need sunlight, water, and carbon dioxide from the air to make food. Their green leaves catch sunlight. Roots take in water from the soil. For example, a bean plant uses sunlight by a window, water from the soil, and air to make its food."}]}},{"node":"combine","update":{"lesson":"1. How plants make food\nPlants make food through photosynthesis. Their leaves take in sunlight, water from the soil, and a gas called carbon dioxide from the air. The plant uses these to make sugar, which gives it energy to grow. It releases oxygen into the air. For example, a sunflower uses sunlight and water to make sugar in its leaves.\n\n2. What plants need to make food\nPlants need sunlight, water, and carbon dioxide from the air to make food. Their green leaves catch sunlight. Roots take in water from the soil. For example, a bean plant uses sunlight by a window, water from the soil, and air to make its food.","revisions":0,"attempts":0}},{"node":"reviewer","update":{"review_feedback":"The lesson says leaves take in water from the soil, but roots absorb water from the soil. The two sections also repeat much of the same information about what plants need for photosynthesis."}},{"node":"reviser","update":{"lesson":"1. How plants make food\nPlants make food through photosynthesis. In their leaves, they use sunlight, water, and carbon dioxide from the air to make sugar. The sugar helps the plant grow and gives it energy. The leaves also release oxygen into the air. For example, a sunflower makes sugar in its leaves.\n\n2. What plants need to make food\nDifferent parts of a plant help with photosynthesis. Roots absorb water from the soil and carry it to the leaves. Green leaves catch sunlight and take in carbon dioxide from the air. For example, a bean plant’s roots bring water to its leaves, where the plant makes food.","revisions":1}},{"node":"reviewer","update":{"review_feedback":"The lesson says roots carry water to the leaves. Roots absorb water, but it travels to the leaves through the plant’s stem. Revise this to say that roots absorb water and the plant carries it to the leaves."}},{"node":"reviser","update":{"lesson":"1. How plants make food\nPlants make food through photosynthesis. In their leaves, they use sunlight, water, and carbon dioxide from the air to make sugar. The sugar helps the plant grow and gives it energy. The leaves also release oxygen into the air. For example, a sunflower makes sugar in its leaves.\n\n2. What plants need to make food\nDifferent parts of a plant help with photosynthesis. Roots absorb water from the soil, and the plant carries it to the leaves through its stem. Green leaves catch sunlight and take in carbon dioxide from the air. For example, a bean plant’s roots absorb water, and the plant carries it to its leaves, where it makes food.","revisions":2}},{"node":"reviewer","update":{"review_feedback":"“Carbon dioxide” is introduced without explanation. For a beginner, identify it as a gas in the air that plants use."}},{"node":"quiz_maker","update":{"quiz":[{"question":"What do plants use to make sugar during photosynthesis?","option_a":"Sunlight, water, and carbon dioxide","option_b":"Soil, oxygen, and sugar","option_c":"Sunlight, oxygen, and soil","correct":"A","explanation":"Plants use sunlight, water, and carbon dioxide to make sugar."},{"question":"Which plant part absorbs water from the soil?","option_a":"Leaves","option_b":"Roots","option_c":"Flowers","correct":"B","explanation":"Roots absorb water from the soil, and the plant carries it to the leaves through the stem."},{"question":"What do leaves release into the air during photosynthesis?","option_a":"Water","option_b":"Carbon dioxide","option_c":"Oxygen","correct":"C","explanation":"Leaves release oxygen into the air while making sugar."}]}},{"node":"take_quiz","update":{"quiz_reply":"B C A"}},{"node":"grader","update":{"score":0,"mistakes":["What do plants use to make sugar during photosynthesis? Correct answer: A. Plants use sunlight, water, and carbon dioxide to make sugar.","Which plant part absorbs water from the soil? Correct answer: B. Roots absorb water from the soil, and the plant carries it to the leaves through the stem.","What do leaves release into the air during photosynthesis? Correct answer: C. Leaves release oxygen into the air while making sugar."],"attempts":1}},{"node":"reteach","update":{"lesson":"Think of a plant as a small kitchen. Its leaves are the kitchen where sugar is made. Sunlight provides energy, like heat for cooking. Roots soak up water from the soil, and the stem carries it to the leaves. The leaves also take in carbon dioxide from the air. They use sunlight, water, and carbon dioxide to make sugar, which helps the plant grow. As the leaves make sugar, they release oxygen into the air."}},{"node":"quiz_maker","update":{"quiz":[{"question":"Where does a plant make sugar?","option_a":"In its roots","option_b":"In its leaves","option_c":"In its stem","correct":"B","explanation":"The leaves are where the plant makes sugar."},{"question":"What does the stem do with water absorbed by the roots?","option_a":"Carries it to the leaves","option_b":"Turns it into sunlight","option_c":"Releases it as oxygen","correct":"A","explanation":"The stem carries water from the roots to the leaves."},{"question":"Which gas do leaves release into the air as they make sugar?","option_a":"Carbon dioxide","option_b":"Nitrogen","option_c":"Oxygen","correct":"C","explanation":"Leaves release oxygen into the air as they make sugar."}]}},{"node":"take_quiz","update":{"quiz_reply":"B A C"}},{"node":"grader","update":{"score":3,"mistakes":[],"attempts":2}},{"node":"finish","update":{"answer":"You scored 3 out of 3. Well done!"}}]}};
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const NAME={python:'Python',ai:'AI',general:'General'}, CATS=Object.keys(NAME);
+const STEPS=['Start','Classifier','Router','Answer node','End'];
+const QS=[
+ {q:'Explain photosynthesis',exp:'general'},
+ {q:'What is RAG?',exp:'ai'},
+ {q:'What is Python?',exp:'python'},
+ {q:'How do I email my teacher?',exp:'general'},
+ {q:'What is a for loop?',exp:'python'},
+ {q:'Give me an example',exp:'python',after:'What is a for loop?'}];
+const FIXED={python:'Python is a programming language used for AI, automation, data science and web development.',
+ ai:'RAG stands for Retrieval Augmented Generation. It allows an LLM to retrieve relevant information before generating an answer.',
+ general:'Hello! I am your Student Assistant. Ask me about Python, AI or your projects.'};
+// Same rule, same order as main_v1.py
+const rule=q=>{const s=q.toLowerCase();
+ for(const [kw,cat] of [['python','python'],['ai','ai'],['rag','ai']]){const at=s.indexOf(kw);if(at>=0)return{cat,kw,at}}
+ return{cat:'general'}};
+
+let cur=QS[0], step=4, timer=0;
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+const Y={start:28,cls:92,fork:128,stop:231,pill:264,join:392,end:424};
+const STOP=[Y.start,Y.cls,Y.fork,Y.stop,Y.end];
+const M={1:{svg:$('svg1'),y:Y.end,raf:0},2:{svg:$('svg2'),y:Y.end,raf:0}};
+const catOf=v=>v==1?rule(cur.q).cat:cur.exp;
+const stepOf=v=>catOf(v)?step:Math.min(step,1);
+
+function geo(m){const W=m.svg.clientWidth||290,d=Math.min(W/2-52,100);return{cx:W/2,d,off:k=>(CATS.indexOf(k)-1)*d}}
+function xAt(g,k,y){const o=k?g.off(k):0,s=Math.sign(o);
+ if(y<=Y.fork||y>=Y.join)return g.cx;
+ return g.cx+s*Math.min(Math.abs(o),y-Y.fork,Y.join-y)}
+function place(v){const m=M[v],t=m.svg.querySelector('.tok');if(t)t.setAttribute('transform',`translate(${xAt(geo(m),catOf(v),m.y)} ${m.y})`)}
+function draw(v){const m=M[v],g=geo(m),k=catOf(v),on=stepOf(v)>=2?k:null,{cx,d}=g;
+ const lane=c=>{const x=cx+g.off(c);return`<path d="M${cx} ${Y.fork}L${x} ${Y.fork+d}V${Y.join-d}L${cx} ${Y.join}" fill="none" stroke="var(--${c})" stroke-width="${c==on?12:9}" stroke-linejoin="round" opacity="${c==on?1:.28}"/>`};
+ const pill=c=>{const x=cx+g.off(c);return`<g><rect x="${x-42}" y="${Y.pill-17}" width="84" height="34" rx="17" fill="${on&&c!=on?'var(--bg)':`var(--${c})`}" stroke="var(--${c})" stroke-width="3"/><text x="${x}" y="${Y.pill+5}" text-anchor="middle" font-size="15" font-weight="800" style="fill:${on&&c!=on?'var(--mut)':c=='general'?'#111':'#fff'}">${NAME[c]}</text></g>`};
+ const dot=(y,r)=>`<circle cx="${cx}" cy="${y}" r="${r}" fill="var(--bg)" stroke="var(--ink)" stroke-width="5"/>`;
+ m.svg.setAttribute('aria-label',`Version ${v} graph: Start, Classifier, then the Python, AI or General node, then End. ${k?`"${cur.q}" goes to ${NAME[k]}.`:''}`);
+ m.svg.innerHTML=CATS.filter(c=>c!=on).map(lane).join('')+(on?lane(on):'')
+ +`<path d="M${cx} ${Y.start}V${Y.fork}M${cx} ${Y.join}V${Y.end}" stroke="var(--ink)" stroke-width="10"/>`
+ +CATS.map(pill).join('')+dot(Y.start,11)+dot(Y.cls,16)+dot(Y.end,11)
+ +`<rect x="${cx-8}" y="${Y.fork-8}" width="16" height="16" fill="var(--bg)" stroke="var(--ink)" stroke-width="4" transform="rotate(45 ${cx} ${Y.fork})"/>`
+ +`<text x="${cx+28}" y="${Y.start+5}" font-size="15" font-weight="800">START</text>`
+ +`<text x="${cx+28}" y="${Y.cls-2}" font-size="15" font-weight="800">Classifier</text><text x="${cx+28}" y="${Y.cls+15}" font-size="13" style="fill:var(--mut)">${v==1?'keyword search':'LLM call 1'}</text>`
+ +`<text x="${cx-24}" y="${Y.fork+1}" font-size="15" font-weight="800" text-anchor="end">Router</text>`
+ +`<text x="${cx+28}" y="${Y.end+5}" font-size="15" font-weight="800">END</text>`
+ +`<g class="tok"><circle r="13" fill="var(--ink)" stroke="var(--bg)" stroke-width="3"/><text text-anchor="middle" y="6" font-size="17" font-weight="800" style="fill:var(--bg)">?</text></g>`;
+ place(v)}
+function move(v){const m=M[v],from=m.y,to=STOP[stepOf(v)];cancelAnimationFrame(m.raf);
+ if(still.matches||from==to){m.y=to;place(v);return}
+ const t0=performance.now();
+ const tick=t=>{const p=Math.min(1,Math.max(0,(t-t0)/650));m.y=from+(to-from)*(1-(1-p)**3);place(v);if(p<1)m.raf=requestAnimationFrame(tick)};
+ m.raf=requestAnimationFrame(tick)}
+
+function note(v,s){const k=catOf(v);
+ if(v==1){const r=rule(cur.q);
+  if(s==0)return'<code>invoke()</code> passes in the question. Category and answer start empty.';
+  if(s==1)return r.kw?`Keyword found: ${esc(cur.q.slice(0,r.at))}<mark>${esc(cur.q.slice(r.at,r.at+r.kw.length))}</mark>${esc(cur.q.slice(r.at+r.kw.length))}`:`No keyword found in "${esc(cur.q)}", so the category is general.`;
+  if(s==2)return`The router reads the category and returns "${k}".`;
+  if(s==3)return`The ${NAME[k]} node returns its one fixed answer, whatever was asked.`;
+  return cur.exp&&k!=cur.exp?`Wrong stop: ${r.kw?`it matched the letters "${r.kw}", not the meaning`:cur.after?'it has no memory of the last question':'the keywords missed the meaning'}. The student gets an unrelated answer.`:'The graph returns the final state.'}
+ if(!k)return'This page can\'t call the LLM for your own question. Which line should it take?';
+ if(s==0)return`<code>invoke()</code> passes in only the question. ${cur.after?`The checkpointer restores the turn about "${esc(cur.after)}"`:'The history is empty so far'}.`;
+ if(s==1)return cur.after?'The LLM reads the history, sees "an example" means a for loop, and picks python.':`The LLM reads the meaning and picks ${k}.`;
+ if(s==2)return`The router reads the category and returns "${k}".`;
+ if(s==3)return`The ${NAME[k]} tutor sends its own prompt to the LLM, which writes a new answer.`;
+ return'The graph returns the final state and saves it for the next question.'}
+function state(v,s){const real=RUN.v2.find(x=>x.q==cur.q),k=catOf(v),none='<span class="none">empty</span>',old=v==2&&cur.after,left='<span class="none">left over from the last question</span>';
+ const base=v==2&&cur.after?2:0, n=base+(s>=3?2:0);
+ const rows=[['question',esc(cur.q)],['category',s>=1&&k?`<b>${k}</b>`:old?left:none],
+  ['answer',s>=3?(v==1?FIXED[k]:real?esc(real.answer):'<i>New text written by the LLM</i>'):old?left:none]];
+ if(v==2)rows.push(['history',n?`${n} messages`:none]);
+ return rows.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}
+function render(){
+ $('chips').innerHTML=QS.map((o,i)=>`<button type="button" data-i="${i}" aria-pressed="${o==cur}">${esc(o.q)}${o.after?' (follow-up)':''}</button>`).join('');
+ $('steps').innerHTML=STEPS.map((t,i)=>`<button type="button" data-i="${i}"${i==step?' aria-current="step"':''}>${t}</button>`).join('');
+ $('play').textContent=timer?'Pause':'Play';
+ for(const v of [1,2]){const s=stepOf(v),k=catOf(v),show=cur.exp&&s>=2,ok=k==cur.exp;
+  $('ver'+v).className=show?'verdict'+(ok?'':' bad'):'';
+  $('ver'+v).textContent=show?(ok?'Right stop':'Wrong stop'):'';
+  $('note'+v).innerHTML=note(v,s);$('state'+v).innerHTML=state(v,s);draw(v);move(v)}
+ $('guess').innerHTML=cur.own?CATS.map(c=>`<button type="button" data-c="${c}" aria-pressed="${c==cur.exp}">${NAME[c]}</button>`).join(''):''}
+function stop(){clearInterval(timer);timer=0}
+function keep(sel,fn){const a=document.activeElement,b=a&&a.dataset&&a.parentElement&&a.parentElement.id,key=a&&(a.dataset.i??a.dataset.c);fn();if(b&&key!=null){const e=[...$(b).children].find(x=>(x.dataset.i??x.dataset.c)==key);if(e)e.focus()}}
+function play(){stop();step=0;for(const v of [1,2])M[v].y=Y.start;
+ timer=setInterval(()=>{step++;if(step>=4){step=4;stop()}keep('',render)},1500);keep('',render)}
+function pick(o){cur=o;if(still.matches){stop();step=4;keep('',render)}else play()}
+$('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pick(QS[b.dataset.i])});
+$('steps').addEventListener('click',e=>{const b=e.target.closest('button');if(b){stop();step=+b.dataset.i;keep('',render)}});
+$('guess').addEventListener('click',e=>{const b=e.target.closest('button');if(b){stop();cur.exp=b.dataset.c;step=4;keep('',render)}});
+$('play').addEventListener('click',()=>{if(timer){stop();render()}else play()});
+$('own').addEventListener('submit',e=>{e.preventDefault();const q=$('ownq').value.trim();if(q)pick({q,exp:null,own:true})});
+const ro=new ResizeObserver(()=>{draw(1);draw(2)});ro.observe($('svg1'));ro.observe($('svg2'));
+render();
+}
+{
+const $=id=>document.getElementById(id),svg=$('svg3'),box=$('coach');
+const KIND={understand:'llm',chat:'llm',solver:'llm',tools:'code',planner:'llm',approve_plan:'human',writer:'llm',combine:'code',reviewer:'llm',reviser:'llm',quiz_maker:'llm',take_quiz:'human',grader:'code',reteach:'llm',finish:'code'};
+const LOOP=new Set(['solver>tools','tools>solver','approve_plan>planner','reviewer>reviser','reviser>reviewer','grader>reteach','reteach>quiz_maker']);
+// Node positions, edges and edge labels, for wide and narrow screens
+const WIDE={w:1160,h:455,fs:15,
+n:{START:[[70,110]],understand:[[200,110]],chat:[[110,250]],solver:[[200,250]],tools:[[340,250]],planner:[[400,110]],approve_plan:[[580,110]],writer:[[780,50],[780,110],[780,170]],combine:[[960,110]],reviewer:[[1080,220]],reviser:[[920,220]],quiz_maker:[[920,410]],take_quiz:[[740,410]],grader:[[560,410]],reteach:[[740,310]],finish:[[380,410]],END:[[110,410]]},
+e:{'START>understand':['M70 110H200'],'understand>chat':['M200 110V150L110 240V250'],'understand>solver':['M200 110V250'],'understand>planner':['M200 110H400'],'chat>END':['M110 250V410'],'solver>END':['M200 250V320L110 410'],'solver>tools':['M200 241H340'],'tools>solver':['M340 259H200'],'planner>approve_plan':['M400 110H580'],'approve_plan>planner':['M580 110V150L560 170H420L400 150V110'],
+'approve_plan>writer':['M580 110H660L720 50H780','M580 110H780','M580 110H660L720 170H780'],'writer>combine':['M780 50H840L900 110H960','M780 110H960','M780 170H840L900 110H960'],'combine>reviewer':['M960 110H1040L1080 150V220'],'reviewer>reviser':['M1080 211H920'],'reviser>reviewer':['M920 229H1080'],'reviewer>quiz_maker':['M1080 220V370L1040 410H920'],'quiz_maker>take_quiz':['M920 410H740'],'take_quiz>grader':['M740 410H560'],'grader>reteach':['M560 410V350L600 310H740'],'reteach>quiz_maker':['M740 310H880L920 350V410'],'grader>finish':['M560 410H380'],'finish>END':['M380 410H110']},
+t:[['chat',138,192,'end'],['solve',211,190,'start'],['learn',300,97,'middle'],['needs a tool',272,229,'middle'],['wants changes',490,160,'middle'],['in parallel',780,209,'middle'],['needs work',1000,199,'middle'],['good, or',1091,292,'start'],['2 fixes',1091,310,'start'],['low score',660,299,'middle'],['good score,',470,382,'middle'],['or 2 quizzes',470,398,'middle'],['START',70,84,'middle'],['END',110,446,'middle']]};
+const TALL={w:400,h:1030,fs:16,
+n:{START:[[150,40]],understand:[[150,110]],chat:[[50,210]],solver:[[150,210]],tools:[[150,300]],planner:[[265,210]],approve_plan:[[265,310]],writer:[[177,430],[265,430],[353,430]],combine:[[265,530]],reviewer:[[265,620]],reviser:[[115,620]],quiz_maker:[[265,720]],take_quiz:[[265,805]],grader:[[265,890]],reteach:[[115,805]],finish:[[265,980]],END:[[50,980]]},
+e:{'START>understand':['M150 40V110'],'understand>chat':['M150 110L50 210'],'understand>solver':['M150 110V210'],'understand>planner':['M150 110H165L265 210'],'chat>END':['M50 210V980'],'solver>END':['M150 210L50 310V980'],'solver>tools':['M141 210V300'],'tools>solver':['M159 300V210'],'planner>approve_plan':['M265 210V310'],'approve_plan>planner':['M265 310H345L365 290V230L345 210H265'],
+'approve_plan>writer':['M265 310V335L177 423V430','M265 310V430','M265 310V335L353 423V430'],'writer>combine':['M177 430V437L265 525V530','M265 430V530','M353 430V437L265 525V530'],'combine>reviewer':['M265 530V620'],'reviewer>reviser':['M265 611H115'],'reviser>reviewer':['M115 629H265'],'reviewer>quiz_maker':['M265 620V720'],'quiz_maker>take_quiz':['M265 720V805'],'take_quiz>grader':['M265 805V890'],'grader>reteach':['M265 890H145L115 860V805'],'reteach>quiz_maker':['M115 805V750L145 720H265'],'grader>finish':['M265 890V980'],'finish>END':['M265 980H50']},
+t:[['chat',92,150,'end'],['solve',157,172,'start'],['learn',228,160,'start'],['tool',172,262,'start'],['changes',348,197,'middle'],['in parallel',318,372,'start'],['needs work',190,594,'middle'],['good, or 2 fixes',277,675,'start'],['low score',188,879,'middle'],['good score,',277,930,'start'],['or 2 quizzes',277,949,'start'],['START',170,45,'start'],['END',50,1014,'middle']]};
+const TRIPS={all:null};
+for(const k of ['chat','solve','learn','hard']){const st=RUN[k].steps;
+ TRIPS[k]={ask:RUN[k].ask,path:['START',...st.map(x=>x.node),'END'],data:[null,...st.map(x=>x.update),null],team:(st.find(x=>x.node=='writer')||{update:{sections:[]}}).update.sections.length}}
+const PICK={chat:'chat, because a short answer is enough',solver:'solve, because it needs a calculation',planner:'learn, because the student wants a lesson'};
+function say(){const tr=TRIPS[trip];if(!tr)return'This is the whole graph. Choose a trip to follow one request through it.';
+ const P=tr.path,n=P[hop],x=P[hop+1],again=P.indexOf(n)<hop;
+ switch(n){
+ case'START':return`The student types: "${tr.ask}"`;
+ case'understand':return`The LLM reads the request and picks ${PICK[x]}.`;
+ case'chat':return'The LLM replies directly.';
+ case'solver':return x=='tools'?'The LLM asks for the calculator instead of guessing.':'Now it has the result, the LLM writes the answer.';
+ case'tools':return'Python runs the calculator and sends the result back.';
+ case'planner':return again?"The LLM makes a new plan from the student's comment.":'The LLM splits the topic into two to four smaller ones.';
+ case'approve_plan':return x=='planner'?'The graph pauses. The student asks for a change, so it goes back.':'The graph pauses until the student accepts the plan.';
+ case'writer':return'Several writers run at the same time, one for each topic.';
+ case'combine':return'This node waits for every writer, then joins the sections in order.';
+ case'reviewer':return x=='reviser'?'The LLM checks the lesson and finds something to fix.':tr.data[hop].review_feedback?'The LLM still finds something, but the limit of two fixes is reached, so the lesson moves on.':'The LLM checks the lesson and passes it.';
+ case'reviser':return'The LLM fixes the lesson, then it is reviewed again.';
+ case'quiz_maker':return again?'The LLM writes a new quiz from the new explanation.':'The LLM writes three questions from the lesson.';
+ case'take_quiz':return'The graph pauses while the student answers.';
+ case'grader':return x=='reteach'?'Plain Python marks the quiz. The score is low, so the student is taught again.':'Plain Python marks the quiz. The score is good.';
+ case'reteach':return'The LLM explains the mistakes in a new way.';
+ case'finish':return'This node shows the score and anything to review.';
+ default:return'The graph ends and the student has the answer.'}}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const LLM=k=>KIND[k]=='llm';
+function made(){const tr=TRIPS[trip];if(!tr)return'';const n=tr.path[hop],d=tr.data[hop];if(!d)return'';
+ const row=(k,v)=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`,list=a=>a.map((x,i)=>`${i+1}. ${x}`).join('\n');
+ if(d.tool_calls)return row('tool call',d.tool_calls.join('\n'));
+ if(d.tool_result)return row('tool result',d.tool_result.join('\n'));
+ if(n=='approve_plan')return row('plan_feedback',d.plan_feedback||'Empty, so the plan is approved');
+ if(n=='reviewer')return row('review_feedback',d.review_feedback||'Empty, so the lesson passes');
+ if(d.plan)return row('plan',list(d.plan));
+ if(d.sections)return row('sections',d.sections.map(s=>`${s.order}. ${s.topic}\n${s.text}`).join('\n\n'));
+ if(d.quiz)return row('quiz',d.quiz.map((q,i)=>`${i+1}. ${q.question}\nA) ${q.option_a}\nB) ${q.option_b}\nC) ${q.option_c}\nCorrect: ${q.correct}`).join('\n\n'));
+ if(n=='grader')return row('score',`${d.score} out of 3`)+row('attempts',d.attempts);
+ return['route','lesson','revisions','quiz_reply','answer'].filter(k=>k in d&&!(k=='revisions'&&n=='combine')).map(k=>row(k,d[k])).join('')}
+let trip='all',hop=0,timer=0,raf=0,lay='';
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+function draw(move){
+ cancelAnimationFrame(raf);
+ const L=lay=='wide'?WIDE:TALL,P=TRIPS[trip]&&TRIPS[trip].path,now=P&&P[hop],fs=L.fs;
+ const seenN=new Set(P?P.slice(0,hop+1):[]),seenE=new Set();if(P)for(let i=1;i<=hop;i++)seenE.add(P[i-1]+'>'+P[i]);
+ const team=P?TRIPS[trip].team:3,out=(k,i)=>/writer/.test(k)&&i>=team,litE=(k,i)=>!P||seenE.has(k)&&!out(k,i||0),litN=k=>!P||seenN.has(k);
+ svg.setAttribute('viewBox',`0 0 ${L.w} ${L.h}`);
+ svg.setAttribute('aria-label',P?`Study Coach graph. Current station: ${now}.`:'Study Coach graph: understand leads to chat, to solver with a tools loop, or to the lesson path: planner, approve_plan, parallel writers, combine, reviewer with a reviser loop, quiz_maker, take_quiz, grader with a reteach loop, and finish.');
+ const keys=Object.keys(L.e).sort((a,b)=>litE(a)-litE(b));
+ const edges=keys.map(k=>L.e[k].map((d,i)=>`<path data-e="${k}" d="${d}" fill="none" stroke="var(--${LOOP.has(k)?'ai':'rail'})" stroke-width="8" stroke-linejoin="round" opacity="${litE(k,i)?1:.2}"/>`).join('')).join('');
+ const pills=Object.entries(L.n).map(([k,pts])=>pts.map(([x,y],i)=>{
+  if(!KIND[k])return`<circle cx="${x}" cy="${y}" r="11" fill="var(--bg)" stroke="var(--ink)" stroke-width="5"/>${k==now?`<circle cx="${x}" cy="${y}" r="5" fill="var(--ink)"/>`:''}`;
+  const w=k.length*fs*.56+24,lit=litN(k)&&!out(k,i),kd=KIND[k],c=kd=='llm'?'var(--python)':kd=='human'?'var(--general)':'var(--ink)';
+  const fill=lit&&kd!='code'?c:'var(--bg)',ink=!lit?'var(--mut)':kd=='llm'?'#fff':kd=='human'?'#111':'var(--ink)';
+  return(k==now&&!out(k,i)?`<rect x="${x-w/2-6}" y="${y-23}" width="${w+12}" height="46" rx="23" fill="var(--bg)" stroke="var(--ink)" stroke-width="3"/>`:'')
+  +`<rect x="${x-w/2}" y="${y-17}" width="${w}" height="34" rx="17" fill="var(--bg)"/><rect x="${x-w/2}" y="${y-17}" width="${w}" height="34" rx="17" fill="${fill}" stroke="${c}" stroke-width="3" stroke-opacity="${lit?1:.35}"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="${fs}" font-weight="600" style="fill:${ink}">${k}</text>`}).join('')).join('');
+ const words=L.t.map(([s,x,y,a])=>{const big=s=='START'||s=='END';return`<text x="${x}" y="${y}" text-anchor="${a}" font-size="${fs-1}" font-weight="${big?800:400}">${s}</text>`}).join('');
+ svg.innerHTML=edges+'<g id="chev"></g>'+pills+words;
+ svg.querySelector('#chev').innerHTML=[...svg.querySelectorAll('path[data-e]')].map(p=>{const n=p.getTotalLength(),at=x=>p.getPointAtLength(x),ang=(x,y)=>Math.atan2(at(y).y-at(x).y,at(y).x-at(x).x),f=[.5,.42,.58,.35,.65].find(f=>Math.abs(ang(n*f-14,n*f)-ang(n*f,n*f+14))<.05)||.5,a=at(n*f-1),b=at(n*f+1);
+  return`<path d="M-2.5 -4L2 0L-2.5 4" transform="translate(${(a.x+b.x)/2} ${(a.y+b.y)/2}) rotate(${Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI})" fill="none" stroke="var(--bg)" stroke-width="2"/>`}).join('');
+ $('cnote').textContent=say();$('cdata').innerHTML=made();
+ $('cctl').hidden=!P;$('cctl').style.display=P?'':'none';
+ if(P){const calls=P.slice(0,hop+1).reduce((n,k)=>n+(k=='writer'?team:LLM(k)?1:0),0);$('count').textContent=`Step ${hop+1} of ${P.length}, ${calls} LLM call${calls==1?'':'s'} so far`;$('cback').disabled=hop==0;$('cnext').disabled=hop==P.length-1;$('cplay').textContent=timer?'Pause':'Play'}
+ for(const b of $('trips').children)b.setAttribute('aria-pressed',b.dataset.t==trip);
+ if(move&&P&&hop&&!still.matches){
+  const ps=[...svg.querySelectorAll(`path[data-e="${P[hop-1]}>${now}"]`)].filter((p,i)=>!out(p.dataset.e,i)),g=document.createElementNS('http://www.w3.org/2000/svg','g');
+  g.innerHTML=ps.map(()=>'<circle r="11" fill="var(--ink)" stroke="var(--bg)" stroke-width="3"/>').join('');svg.append(g);
+  const t0=performance.now(),tick=t=>{const f=Math.min(1,Math.max(0,(t-t0)/600));ps.forEach((p,i)=>{const q=p.getPointAtLength(p.getTotalLength()*f);g.children[i].setAttribute('transform',`translate(${q.x} ${q.y})`)});if(f<1)raf=requestAnimationFrame(tick);else g.remove()};
+  tick(t0);raf=requestAnimationFrame(tick)}}
+function stop(){clearInterval(timer);timer=0}
+function play(){stop();const P=TRIPS[trip].path;if(hop>=P.length-1)hop=0;
+ timer=setInterval(()=>{hop++;if(hop>=P.length-1)stop();draw(true)},1700);draw(false)}
+$('trips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;stop();trip=b.dataset.t;hop=0;if(TRIPS[trip]&&!still.matches)play();else draw(false)});
+$('cback').addEventListener('click',()=>{stop();if(hop)hop--;draw(false)});
+$('cnext').addEventListener('click',()=>{stop();if(hop<TRIPS[trip].path.length-1)hop++;draw(true)});
+$('cplay').addEventListener('click',()=>{if(timer){stop();draw(false)}else play()});
+const ro3=new ResizeObserver(()=>{const l=$('cbox').clientWidth>=860?'wide':'tall';if(l!=lay){lay=l;box.classList.toggle('tall',l=='tall');draw(false)}});
+ro3.observe($('cbox'));
+}
+</script>
+</body></html>
